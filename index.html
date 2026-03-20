@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WP Maintenance — v2</title>
+  <link rel="stylesheet" href="src/styles/main.css">
+  <!-- Libraries via unpkg (Safari-compatible) -->
+  <script src="https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://unpkg.com/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://unpkg.com/docx@8.2.2/build/index.umd.js"></script>
+  <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- ══════════════════════════════════════════
+       SIDEBAR
+       ══════════════════════════════════════════ -->
+  <aside class="sidebar">
+
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">⚡</div>
+        <div class="logo-text">WP Retainer</div>
+      </div>
+      <div class="logo-sub">Maintenance Manager v2</div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="sidebar-nav">
+      <button class="nav-item active" id="navDashboard" onclick="showView('dashboard')">
+        <span class="nav-icon">🏠</span> Dashboard
+      </button>
+      <button class="nav-item" id="navHistory" onclick="showView('history', getSites()[0]?.id)">
+        <span class="nav-icon">📋</span> History
+      </button>
+      <button class="nav-item" id="navImport" onclick="showView('import')">
+        <span class="nav-icon">📥</span> Import / Export
+      </button>
+    </nav>
+
+    <!-- Site list -->
+    <div class="sidebar-section">
+      <div class="sidebar-label">
+        Sites
+        <span class="sidebar-label-count" id="sidebarSiteCount">0</span>
+      </div>
+      <div class="site-list" id="sidebarSiteList">
+        <div class="sidebar-empty">
+          <div class="sidebar-empty-icon">🌐</div>
+          <div class="sidebar-empty-text">No sites yet — import Excel or add manually</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer actions -->
+    <div class="sidebar-footer">
+      <button class="btn-footer" onclick="openAddSiteModal()">＋ Add Site</button>
+      <button class="btn-footer" onclick="exportToJSON()">⬇ Backup</button>
+      <button class="btn-footer" onclick="exportToExcel()">⬇ Excel</button>
+    </div>
+
+  </aside>
+
+  <!-- ══════════════════════════════════════════
+       MAIN CONTENT
+       ══════════════════════════════════════════ -->
+  <main class="main">
+
+    <!-- ─────────────────────────────────────────
+         VIEW: DASHBOARD
+         ───────────────────────────────────────── -->
+    <div id="viewDashboard">
+
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard <span>Overview</span></div>
+          <div class="page-subtitle">All your client sites at a glance</div>
+        </div>
+        <div class="page-actions">
+          <button class="btn-secondary" onclick="showView('import')">📥 Import</button>
+          <button class="btn-primary"   onclick="openAddSiteModal()">＋ Add Site</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-icon blue">🌐</div>
+          <div>
+            <div class="stat-num" id="statSites">0</div>
+            <div class="stat-label">Total Sites</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon green">🔌</div>
+          <div>
+            <div class="stat-num" id="statPlugins">0</div>
+            <div class="stat-label">Total Plugins</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon red">🔴</div>
+          <div>
+            <div class="stat-num" id="statOverdue">0</div>
+            <div class="stat-label">Overdue</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon amber">📋</div>
+          <div>
+            <div class="stat-num" id="statSessions">0</div>
+            <div class="stat-label">Sessions Done</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notification banner -->
+      <div class="notif-banner hidden" id="notifBanner">
+        <div class="notif-icon">🔔</div>
+        <div class="notif-text">
+          <div id="notifText"></div>
+          <div class="notif-items" id="notifItems"></div>
+        </div>
+      </div>
+
+      <!-- Sites grid -->
+      <div class="section-header">
+        <div class="section-title">🌐 Client Sites</div>
+      </div>
+      <div class="sites-grid" id="sitesGrid"></div>
+
+    </div><!-- /viewDashboard -->
+
+
+    <!-- ─────────────────────────────────────────
+         VIEW: MAINTENANCE FORM
+         ───────────────────────────────────────── -->
+    <div id="viewForm" style="display:none">
+
+      <div class="page-header">
+        <div>
+          <div class="page-title">Maintenance <span>Report</span></div>
+          <div class="page-subtitle" id="formSubtitle">Monthly retainer log</div>
+        </div>
+        <button class="btn-secondary" onclick="showView('dashboard')">← Back</button>
+      </div>
+
+      <!-- Client Banner -->
+      <div class="client-banner">
+        <div class="banner-avatar" id="bannerAvatar"></div>
+        <div class="banner-info">
+          <div class="banner-name" id="bannerName">—</div>
+          <div class="banner-url"  id="bannerUrl">—</div>
+          <div class="banner-meta" id="bannerMeta">—</div>
+        </div>
+        <div class="banner-badges">
+          <span class="badge badge-green">Active</span>
+        </div>
+      </div>
+
+      <!-- §1 Metadata -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-num">1</div> Report Metadata</div>
+        </div>
+        <div class="card-body">
+          <div class="form-row three">
+            <div class="form-group">
+              <label>Maintenance Date</label>
+              <input type="date" id="maintDate">
+            </div>
+            <div class="form-group">
+              <label>Report Period / Month</label>
+              <input type="text" id="reportPeriod" placeholder="e.g. MARCH-2026">
+            </div>
+            <div class="form-group">
+              <label>Handled By</label>
+              <input type="text" id="handledBy" placeholder="Your name or team">
+            </div>
+          </div>
+          <div class="form-row" style="margin-bottom:0">
+            <div class="form-group">
+              <label>Hours Worked</label>
+              <input type="text" id="hoursWorked" placeholder="e.g. 4 hours">
+            </div>
+            <div class="form-group">
+              <label>WordPress Version (after update)</label>
+              <input type="text" id="wpVersion" placeholder="e.g. 6.9.1">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- §2 Plugin Updates -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="card-num">2</div>
+            Plugin Updates
+            <span class="badge badge-blue"  id="pluginCount">0 plugins</span>
+            <span class="badge badge-green" id="updatedCount" style="display:none">0 updated</span>
+          </div>
+          <div style="font-size:12px;color:var(--text3)">Toggle updated plugins, enter new version</div>
+        </div>
+        <div class="card-body" style="padding:0">
+          <div class="plugin-table-wrapper">
+            <table class="plugin-table">
+              <thead>
+                <tr>
+                  <th style="width:32px">#</th>
+                  <th>Plugin Name</th>
+                  <th>Category</th>
+                  <th>Old Version → New Version</th>
+                  <th class="center">Updated?</th>
+                  <th class="center">Remove</th>
+                </tr>
+              </thead>
+              <tbody id="pluginTableBody"></tbody>
+            </table>
+          </div>
+          <div style="padding:12px 16px;display:flex;gap:10px;align-items:center">
+            <button class="add-row-btn" onclick="addPluginRow()">＋ Add Plugin Row</button>
+            <button class="add-row-btn" onclick="openAddPluginModal(window.activeSiteId)">＋ Add to Master List</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- §3 Additional Work -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-num">3</div> Additional Maintenance Work</div>
+        </div>
+        <div class="card-body">
+          <div class="task-grid" id="taskGrid"></div>
+          <div class="custom-task-row">
+            <input type="text" id="customTaskInput" placeholder="Add a custom task…" style="flex:1">
+            <button class="add-row-btn" onclick="addCustomTask()" style="white-space:nowrap">＋ Add Task</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- §4 Notes -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-num">4</div> Notes &amp; Observations</div>
+        </div>
+        <div class="card-body">
+          <div class="form-row full">
+            <div class="form-group">
+              <label>Maintenance Notes</label>
+              <textarea id="maintNotes" rows="5" placeholder="UI fixes, observations, special actions, client feedback…"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- §5 Export Format -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-num">5</div> Export Format</div>
+        </div>
+        <div class="card-body">
+          <div class="format-options">
+            <div class="format-card selected" id="fmtPDF" onclick="selectFormat('pdf')">
+              <div class="format-icon pdf">📄</div>
+              <div><div class="format-name">PDF</div><div class="format-desc">Portable, print-ready</div></div>
+              <div class="format-radio"><input type="radio" name="fmt" value="pdf" id="rPDF" checked></div>
+            </div>
+            <div class="format-card" id="fmtDOCX" onclick="selectFormat('docx')">
+              <div class="format-icon docx">📝</div>
+              <div><div class="format-name">DOCX</div><div class="format-desc">Matches your client template</div></div>
+              <div class="format-radio"><input type="radio" name="fmt" value="docx" id="rDOCX"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-secondary" onclick="clearForm()">Clear Form</button>
+        <button class="btn-secondary" onclick="viewHistory(window.activeSiteId)">📋 View History</button>
+        <button class="btn-generate" id="generateBtn" onclick="generateReport()">
+          <span>⬇</span> Generate Report
+        </button>
+      </div>
+
+    </div><!-- /viewForm -->
+
+
+    <!-- ─────────────────────────────────────────
+         VIEW: HISTORY
+         ───────────────────────────────────────── -->
+    <div id="viewHistory" style="display:none">
+
+      <div class="page-header">
+        <div>
+          <div class="page-title" id="historyTitle">Maintenance <span>History</span></div>
+          <div class="page-subtitle">Past sessions with revert capability</div>
+        </div>
+        <button class="btn-secondary" onclick="showView('dashboard')">← Back</button>
+      </div>
+
+      <div id="historyList"></div>
+
+    </div><!-- /viewHistory -->
+
+
+    <!-- ─────────────────────────────────────────
+         VIEW: IMPORT / EXPORT
+         ───────────────────────────────────────── -->
+    <div id="viewImport" style="display:none">
+
+      <div class="page-header">
+        <div>
+          <div class="page-title">Import <span>&amp; Export</span></div>
+          <div class="page-subtitle">Bring in your data or back it up</div>
+        </div>
+        <button class="btn-secondary" onclick="showView('dashboard')" id="backFromImport">← Dashboard</button>
+      </div>
+
+      <!-- Import cards -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px">
+
+        <!-- Excel Import -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><div class="card-num">1</div> Import from Excel</div>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">
+              Upload your Excel file with <strong>Clients</strong> and <strong>Plugins</strong> sheets.
+              This is a <strong>one-time setup</strong> — your data saves permanently in the browser.
+            </p>
+
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;font-size:12px;color:var(--text2)">
+              <div style="font-weight:700;color:var(--text);margin-bottom:8px">Required columns:</div>
+              <div style="margin-bottom:4px"><strong>Clients sheet:</strong> client_name, website_url, contact_email, wp_version, cycle, cycle_unit</div>
+              <div><strong>Plugins sheet:</strong> client_name, plugin_name, current_version, category, last_updated</div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+              <input type="checkbox" id="importOverwrite" style="width:auto">
+              <label for="importOverwrite" style="font-size:12px;text-transform:none;font-weight:400;color:var(--text2);cursor:pointer">
+                Overwrite existing data (re-import)
+              </label>
+            </div>
+
+            <div style="display:flex;gap:10px">
+              <button class="btn-primary" onclick="triggerExcelImport()">📊 Upload Excel</button>
+              <button class="btn-secondary" onclick="downloadTemplate()">⬇ Download Template</button>
+            </div>
+
+            <input type="file" id="excelImportInput" accept=".xlsx,.xls,.csv" style="display:none">
+          </div>
+        </div>
+
+        <!-- JSON Import -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title"><div class="card-num">2</div> Restore from Backup</div>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--text2);margin-bottom:16px;line-height:1.6">
+              Restore a full backup including all sites, plugins, session history and snapshots.
+              Use this when switching devices or browsers.
+            </p>
+            <button class="btn-secondary" onclick="triggerJsonImport()">📂 Upload Backup (.json)</button>
+            <input type="file" id="jsonImportInput" accept=".json" style="display:none">
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Export cards -->
+      <div class="section-header">
+        <div class="section-title">📤 Export Your Data</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+
+        <div class="card" style="cursor:pointer" onclick="exportToJSON()">
+          <div class="card-body" style="text-align:center;padding:24px">
+            <div style="font-size:36px;margin-bottom:10px">💾</div>
+            <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px">Full Backup (JSON)</div>
+            <div style="font-size:12px;color:var(--text2)">All sites, plugins, history & snapshots</div>
+          </div>
+        </div>
+
+        <div class="card" style="cursor:pointer" onclick="exportToExcel()">
+          <div class="card-body" style="text-align:center;padding:24px">
+            <div style="font-size:36px;margin-bottom:10px">📊</div>
+            <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px">Export to Excel</div>
+            <div style="font-size:12px;color:var(--text2)">Sites & current plugin versions</div>
+          </div>
+        </div>
+
+        <div class="card" style="cursor:pointer" onclick="downloadTemplate()">
+          <div class="card-body" style="text-align:center;padding:24px">
+            <div style="font-size:36px;margin-bottom:10px">📋</div>
+            <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:6px">Download Template</div>
+            <div style="font-size:12px;color:var(--text2)">Blank Excel template to fill in</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div><!-- /viewImport -->
+
+  </main>
+
+</div><!-- /app-shell -->
+
+
+<!-- ══════════════════════════════════════════
+     ADD / EDIT SITE MODAL
+     ══════════════════════════════════════════ -->
+<div class="modal-bg" id="addSiteModal">
+  <div class="modal">
+    <div class="modal-title" id="siteModalTitle">Add New Site</div>
+    <input type="hidden" id="siteModalId">
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Site / Client Name *</label>
+        <input type="text" id="siteName" placeholder="e.g. London NailLaser Clinic">
+      </div>
+      <div class="form-group">
+        <label>Website URL</label>
+        <input type="url" id="siteUrl" placeholder="https://example.com">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Contact Email</label>
+        <input type="email" id="siteEmail" placeholder="admin@example.com">
+      </div>
+      <div class="form-group">
+        <label>WordPress Version</label>
+        <input type="text" id="siteWpVersion" placeholder="e.g. 6.7.1">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>PHP Version</label>
+        <input type="text" id="sitePhpVersion" placeholder="e.g. 8.2">
+      </div>
+      <div class="form-group" style="display:flex;gap:8px;align-items:flex-end">
+        <div class="form-group" style="flex:1;gap:5px">
+          <label>Maintenance Cycle</label>
+          <input type="number" id="siteCycle" value="1" min="1" max="12" style="width:70px">
+        </div>
+        <div class="form-group" style="flex:1;gap:5px">
+          <label>&nbsp;</label>
+          <select id="siteCycleUnit">
+            <option value="month">Month(s)</option>
+            <option value="week">Week(s)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-danger" id="deleteSiteBtn" onclick="deleteSiteFromModal()" style="margin-right:auto;display:none">🗑 Delete Site</button>
+      <button class="btn-secondary" onclick="closeSiteModal()">Cancel</button>
+      <button class="btn-primary"   onclick="saveSiteFromModal()">Save Site</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     ADD PLUGIN MODAL
+     ══════════════════════════════════════════ -->
+<div class="modal-bg" id="addPluginModal">
+  <div class="modal" style="width:420px">
+    <div class="modal-title">Add Plugin to Master List</div>
+    <input type="hidden" id="pluginSiteId">
+
+    <div class="form-group" style="margin-bottom:14px">
+      <label>Plugin Name *</label>
+      <input type="text" id="pluginName" placeholder="e.g. Yoast SEO">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Current Version</label>
+        <input type="text" id="pluginVersion" placeholder="e.g. 22.1">
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <input type="text" id="pluginCategory" placeholder="e.g. SEO">
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closePluginModal()">Cancel</button>
+      <button class="btn-primary"   onclick="savePluginFromModal()">Add Plugin</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span id="toastIcon">✓</span>
+  <span id="toastMsg">Done!</span>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     Scripts — load order matters
+     ══════════════════════════════════════════ -->
+<script src="src/utils/storage.js"></script>
+<script src="src/utils/fileParser.js"></script>
+<script src="src/utils/pdfGenerator.js"></script>
+<script src="src/utils/docxGenerator.js"></script>
+<script src="src/components/dashboard.js"></script>
+<script src="src/components/history.js"></script>
+<script src="src/components/pluginTable.js"></script>
+<script src="src/components/taskPanel.js"></script>
+<script src="src/components/app.js"></script>
+
+</body>
+</html>
